@@ -12,6 +12,28 @@ export interface PowerSyncDevAuth {
   url: string;
 }
 
+const MIN_SECRET_BYTES = 32;
+
+/**
+ * Reads the dev PowerSync settings from the environment. Returns undefined
+ * (no token route) when the secret is unset. Refuses to start in production,
+ * because the route trusts the x-user-id stand-in: anyone who can reach the
+ * API could sync as any technician.
+ */
+export function devAuthFromEnv(env: NodeJS.ProcessEnv): PowerSyncDevAuth | undefined {
+  const secret = env.PS_DEV_JWT_SECRET;
+  if (!secret) return undefined;
+  if (env.NODE_ENV === "production") {
+    throw new Error("PS_DEV_JWT_SECRET is set in production: dev sign-in must never run there");
+  }
+  if (Buffer.from(secret, "base64url").length < MIN_SECRET_BYTES) {
+    throw new Error(
+      `PS_DEV_JWT_SECRET must be at least ${MIN_SECRET_BYTES} bytes of base64url; make one with the command in .env.example`,
+    );
+  }
+  return { secret, url: env.POWERSYNC_URL || "http://localhost:8080" };
+}
+
 /**
  * Short-lived token the PowerSync SDK sends when it connects. Short-lived
  * because the SDK fetches a new one on reconnect; offline work never needs it.

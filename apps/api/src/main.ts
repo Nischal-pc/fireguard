@@ -3,18 +3,12 @@
  *   pnpm --filter @fireguard/api dev
  */
 import { connect } from "@fireguard/db";
+import { devAuthFromEnv } from "./powersync-token";
 import { buildServer } from "./server";
 
 const { db, close } = connect();
 // The PowerSync dev token route only exists when the dev secret is set (.env).
-const secret = process.env.PS_DEV_JWT_SECRET;
-const app = buildServer({
-  db,
-  logger: true,
-  powersyncDevAuth: secret
-    ? { secret, url: process.env.POWERSYNC_URL ?? "http://localhost:8080" }
-    : undefined,
-});
+const app = buildServer({ db, logger: true, powersyncDevAuth: devAuthFromEnv(process.env) });
 
 const port = Number(process.env.API_PORT ?? 3000);
 const host = process.env.API_HOST ?? "0.0.0.0";

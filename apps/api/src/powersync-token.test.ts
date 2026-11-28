@@ -6,7 +6,12 @@ import { newId } from "@fireguard/shared";
 import type { FastifyInstance } from "fastify";
 import { jwtVerify } from "jose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { POWERSYNC_AUDIENCE, POWERSYNC_KEY_ID, TOKEN_TTL_SECONDS } from "./powersync-token";
+import {
+  devAuthFromEnv,
+  POWERSYNC_AUDIENCE,
+  POWERSYNC_KEY_ID,
+  TOKEN_TTL_SECONDS,
+} from "./powersync-token";
 import { buildServer } from "./server";
 
 const fixture = JSON.parse(
@@ -84,5 +89,45 @@ describe("GET /auth/powersync-token", () => {
 
   it("is not a route at all when the dev secret is not set", async () => {
     expect((await get(appWithoutSecret, techId)).statusCode).toBe(404);
+  });
+});
+
+describe("devAuthFromEnv", () => {
+  it("leaves the token route off when the secret is not set", () => {
+    expect(devAuthFromEnv({})).toBeUndefined();
+    expect(devAuthFromEnv({ PS_DEV_JWT_SECRET: "" })).toBeUndefined();
+  });
+
+  it("refuses to start in production, where x-user-id would let anyone sync as anyone", () => {
+    expect(() => devAuthFromEnv({ PS_DEV_JWT_SECRET: secret, NODE_ENV: "production" })).toThrow(
+      /production/,
+    );
+  });
+
+  it("refuses a secret shorter than 32 bytes", () => {
+    expect(() => devAuthFromEnv({ PS_DEV_JWT_SECRET: "changeme" })).toThrow(/32 bytes/);
+  });
+
+  it("uses POWERSYNC_URL, falling back to localhost when it is empty", () => {
+    expect(devAuthFromEnv({ PS_DEV_JWT_SECRET: secret, POWERSYNC_URL: url })?.url).toBe(url);
+    expect(devAuthFromEnv({ PS_DEV_JWT_SECRET: secret, POWERSYNC_URL: "" })?.url).toBe(
+      "http://localhost:8080",
+    );
+  });
+});
+
+describe("infra/powersync/service.yaml", () => {
+  // PowerSync rejects tokens whose audience, key id or algorithm differ.
+  const yaml = readFileSync(
+    fileURLToPath(new URL("../../../infra/powersync/service.yaml", import.meta.url)),
+    "utf8",
+  );
+
+  it("accepts the audience, key id and algorithm the API signs with", () => {
+    const lines = yaml.split(/\r?\n/).map((l) => l.trim());
+    expect(lines).toContain(`audience: ["${POWERSYNC_AUDIENCE}"]`);
+    expect(lines).toContain(`kid: ${POWERSYNC_KEY_ID}`);
+    expect(lines).toContain("alg: HS256");
+    expect(lines).toContain("k: !env PS_DEV_JWT_SECRET");
   });
 });
