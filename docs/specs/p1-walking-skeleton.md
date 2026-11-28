@@ -87,3 +87,11 @@ older notes still make sense.
 - P1.3: templates are not synced; the app bundles `@fireguard/templates`.
 - P1.3: a shared query in `sync-config.yaml` that refers to another one
   compiles but fails at runtime (json_each ... got undefined); a test forbids it.
+- P1.3 (sync review), must be settled in P1.4: `/sync/upload` rejects an entry
+  without storing it, and PowerSync then deletes the tablet's copy at the next
+  checkpoint. A refused close can take a whole inspection's answers, results
+  and photos with it. The tablet must keep rejected entries in a local,
+  unsynced "needs attention" table and show them; a refused close should keep
+  the row with its status left open. The API must also check that the
+  inspection's work order is assigned to the uploading user
+  (`work_order_techs`); today it does not.

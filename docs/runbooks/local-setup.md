@@ -26,10 +26,12 @@ Stop it in an administrator PowerShell:
    `/auth/powersync-token` when `PS_DEV_JWT_SECRET` is set.
 5. `pnpm sync:check` should list 1 work order, 1 site, 1 wo_discipline,
    40 devices and 1 work_order_techs row for the sample technician.
+   Inspections, answers and results appear too once a tablet has uploaded some.
 
 Logs: `docker logs fireguard-powersync`. After changing
 `infra/powersync/*.yaml`, run `docker restart fireguard-powersync`.
-Never `TRUNCATE` a synced table: it empties every connected tablet's copy.
+`TRUNCATE` on a synced table is refused by a trigger (migration 0002): it
+would empty every connected tablet's copy. Soft-delete instead.
 Open port 8080 for Node/Docker on private networks, as for 3000 and 8081.
 
 ## Run the tablet app (Expo Go, same Wi-Fi as the PC)
