@@ -57,8 +57,7 @@ streams:
   my_inspection_data:
     auto_subscribe: true
     queries:
-      - >-
-        SELECT * FROM inspections WHERE id IN my_inspections AND deleted_at IS NULL
+      - SELECT * FROM inspections WHERE id IN my_inspections
       - >-
         SELECT * FROM answers
         WHERE inspection_id IN my_inspections
@@ -77,13 +76,13 @@ streams:
         AND owner_id IN my_work_orders AND deleted_at IS NULL
       - >-
         SELECT * FROM photos WHERE owner_table = 'answers'
-        AND owner_id IN (SELECT id FROM answers WHERE inspection_id IN my_inspections)
+        AND owner_id IN (SELECT id FROM answers WHERE inspection_id IN my_inspections AND deleted_at IS NULL)
         AND deleted_at IS NULL
       - >-
         SELECT * FROM photos WHERE owner_table = 'device_results'
-        AND owner_id IN (SELECT id FROM device_results WHERE inspection_id IN my_inspections)
+        AND owner_id IN (SELECT id FROM device_results WHERE inspection_id IN my_inspections AND deleted_at IS NULL)
         AND deleted_at IS NULL
       - >-
         SELECT * FROM photos WHERE owner_table = 'deficiencies'
-        AND owner_id IN (SELECT id FROM deficiencies WHERE inspection_id IN my_inspections)
+        AND owner_id IN (SELECT id FROM deficiencies WHERE inspection_id IN my_inspections AND deleted_at IS NULL)
         AND deleted_at IS NULL

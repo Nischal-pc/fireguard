@@ -1,5 +1,7 @@
-# PowerSync service settings (ADR 0002). Local development; staging (P2.3)
-# reuses this file with its own PS_* values from the secrets manager.
+# PowerSync service settings (ADR 0002) for local development only.
+# Staging (P2.3) gets its own file: sslmode verify-full, a read-only
+# powersync_role, and client_auth REPLACED by Entra ID keys (P2.1). Never
+# copy the dev HS256 key below there.
 # Only PS_* environment variables can be substituted with !env.
 
 replication:

@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { UPLOADABLE_TABLES } from "@fireguard/shared";
+import { UPLOADABLE_TABLES, WORK_ORDER_STATUSES } from "@fireguard/shared";
 import { parseSyncConfig } from "@powersync/service-sync-rules";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "./index";
 import { createTestDb } from "./testing";
 
-// Compiled with PowerSync's own parser, the same one the service uses at startup.
+// Compiled with PowerSync's own parser. Keep @powersync/service-sync-rules in
+// step with the journeyapps/powersync-service image in docker-compose.yml.
 const yaml = readFileSync(
   fileURLToPath(new URL("../../../infra/powersync/sync-config.yaml", import.meta.url)),
   "utf8",
@@ -15,12 +16,16 @@ const yaml = readFileSync(
 const parsed = parseSyncConfig(yaml, { defaultSchema: "public" });
 const sourceTables = parsed.config.getSourceTables().map((t) => t.tablePattern);
 
-/** Every query string under `streams:`, one per list item. */
+/** Every query string under `streams:`, one per list item, comments removed. */
 const queries = yaml
   .slice(yaml.indexOf("\nstreams:"))
+  .replace(/^\s*#.*$/gm, "")
   .split(/\n\s+- (?:>-\n)?/)
   .slice(1)
   .map((q) => q.replace(/\s+/g, " ").trim());
+
+// Leaving these out of the filter would sync jobs that are over.
+const OPEN_STATUSES = ["scheduled", "confirmed", "on_site"];
 
 /** The shared queries under `with:`, by name. */
 const withBlock = yaml.slice(yaml.indexOf("\nwith:"), yaml.indexOf("\nstreams:"));
@@ -60,11 +65,22 @@ describe("sync config", () => {
   });
 
   it("limits every query to the signed-in technician's open jobs", () => {
-    expect(queries.length).toBeGreaterThan(0);
-    for (const q of queries) expect(q).toMatch(/\bmy_(work_orders|inspections)\b/);
+    expect(queries).toHaveLength(13);
+    for (const q of queries) {
+      expect(q).toMatch(/\bIN my_(work_orders|inspections)\b/);
+      // An OR or NOT IN could widen a query past the technician's own jobs.
+      expect(q).not.toMatch(/\bOR\b|\bNOT\s+IN\b/i);
+    }
     for (const name of sharedQueryNames) {
       expect(sharedQuery(name)).toMatch(/user_id = auth\.user_id\(\)/);
-      expect(sharedQuery(name)).toMatch(/status != 'completed' AND status != 'cancelled'/);
+    }
+  });
+
+  it("excludes every closed work order status, including any added later", () => {
+    const closed = WORK_ORDER_STATUSES.filter((s) => !OPEN_STATUSES.includes(s));
+    expect(closed).toEqual(["completed", "cancelled"]);
+    for (const name of sharedQueryNames) {
+      for (const status of closed) expect(sharedQuery(name)).toContain(`status != '${status}'`);
     }
   });
 
