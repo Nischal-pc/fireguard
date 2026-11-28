@@ -22,6 +22,12 @@ const queries = yaml
   .slice(1)
   .map((q) => q.replace(/\s+/g, " ").trim());
 
+/** The shared queries under `with:`, by name. */
+const withBlock = yaml.slice(yaml.indexOf("\nwith:"), yaml.indexOf("\nstreams:"));
+const sharedQueryNames = [...withBlock.matchAll(/^ {2}(\w+): >-/gm)].map((m) => m[1] ?? "");
+const sharedQuery = (name: string) =>
+  (withBlock.split(new RegExp(`^ {2}${name}: >-`, "m"))[1] ?? "").split(/^ {2}\S/m)[0] ?? "";
+
 let db: Db;
 let close: () => Promise<void>;
 beforeAll(async () => {
@@ -56,12 +62,25 @@ describe("sync config", () => {
   it("limits every query to the signed-in technician's open jobs", () => {
     expect(queries.length).toBeGreaterThan(0);
     for (const q of queries) expect(q).toMatch(/\bmy_(work_orders|inspections)\b/);
-    // Both shared subqueries lead back to auth.user_id() via my_work_orders.
-    expect(yaml).toMatch(/my_work_orders: >-[\s\S]*?user_id = auth\.user_id\(\)/);
-    expect(yaml).toMatch(/my_inspections: >-[\s\S]*?IN my_work_orders/);
+    for (const name of sharedQueryNames) {
+      expect(sharedQuery(name)).toMatch(/user_id = auth\.user_id\(\)/);
+      expect(sharedQuery(name)).toMatch(/status != 'completed' AND status != 'cancelled'/);
+    }
   });
 
-  it("does not sync closed or cancelled work orders", () => {
-    expect(yaml).toMatch(/status != 'completed' AND status != 'cancelled'/);
+  it("my_inspections repeats the my_work_orders filter exactly, nothing wider", () => {
+    const flat = (q: string) => q.replace(/\s+/g, " ").replace(/\( /g, "(").trim();
+    expect(flat(sharedQuery("my_inspections"))).toContain(flat(sharedQuery("my_work_orders")));
+    expect(sharedQuery("my_inspections")).not.toMatch(/\bOR\b/i);
+    expect(sharedQuery("my_work_orders")).not.toMatch(/\bOR\b/i);
+  });
+
+  it("no shared query refers to another (compiles, but fails at runtime)", () => {
+    expect(sharedQueryNames).toEqual(["my_work_orders", "my_inspections"]);
+    for (const name of sharedQueryNames) {
+      for (const other of sharedQueryNames) {
+        if (other !== name) expect(sharedQuery(name)).not.toMatch(new RegExp(`\\b${other}\\b`));
+      }
+    }
   });
 });

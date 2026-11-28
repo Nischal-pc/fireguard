@@ -8,7 +8,7 @@
 # by now(); add a flag column kept fresh by a scheduled job in P2.
 #
 # Every table here must be in the "powersync" publication
-# (packages/db/drizzle/0001_powersync_publication.sql), and every table a
+# (packages/db/drizzle/0001 and 0002), and every table a
 # tablet uploads must be synced back, or PowerSync deletes the tablet's copy
 # after upload. packages/db/src/sync-config.test.ts checks both.
 #
@@ -22,9 +22,17 @@ with:
     SELECT id FROM work_orders
     WHERE id IN (SELECT work_order_id FROM work_order_techs WHERE user_id = auth.user_id())
     AND status != 'completed' AND status != 'cancelled' AND deleted_at IS NULL
+  # Written out in full: a shared query that refers to another shared query
+  # compiles, but fails at runtime (json_each ... got undefined).
+  # A soft-deleted inspection or discipline takes its answers, results,
+  # deficiencies and photos off the tablet; the server keeps them all.
   my_inspections: >-
     SELECT id FROM inspections
-    WHERE wo_discipline_id IN (SELECT id FROM wo_disciplines WHERE work_order_id IN my_work_orders)
+    WHERE deleted_at IS NULL
+    AND wo_discipline_id IN (SELECT id FROM wo_disciplines WHERE deleted_at IS NULL
+      AND work_order_id IN (SELECT id FROM work_orders
+       WHERE id IN (SELECT work_order_id FROM work_order_techs WHERE user_id = auth.user_id())
+       AND status != 'completed' AND status != 'cancelled' AND deleted_at IS NULL))
 
 streams:
   my_jobs:
