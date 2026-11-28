@@ -34,7 +34,7 @@ P1 may run in parallel with the open P0 items. The P0 gate must pass before P2 s
 | --- | --- | --- | --- | --- |
 | P1.1 | Run the starter locally | done | p1/task-2-job-screen | shipped in the P1.2 pull request |
 | P1.2 | Mobile app shows the job pack (online) | done | p1/task-2-job-screen | pack validated with jobPackSchema (shared); white text now on fireSolid (6.7:1) |
-| P1.3 | PowerSync running locally | in progress | p1/p1.3-powersync-local | |
+| P1.3 | PowerSync running locally | done | p1/p1.3-powersync-local | streams = all open jobs (no 3-day window yet); upload-rejection fix due in P1.4 |
 | P1.4 | Tablet local database + upload connector | todo | | needs Expo development build |
 | P1.5a | Inspection: building questions | todo | | |
 | P1.5b | Inspection: device list and pass/fail | todo | | |
