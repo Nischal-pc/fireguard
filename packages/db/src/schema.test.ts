@@ -54,7 +54,7 @@ async function publication(): Promise<{ tables: string[]; truncate: boolean }> {
   )) as unknown as { rows: { pubtruncate: boolean }[] };
   return {
     tables: tables.rows.map((r) => r.tablename),
-    truncate: pub.rows[0]?.pubtruncate ?? true,
+    truncate: pub.rows[0]?.pubtruncate ?? false,
   };
 }
 
@@ -79,7 +79,16 @@ describe("powersync publication", () => {
     for (const table of Object.keys(UPLOADABLE_TABLES)) expect(tables).toContain(table);
   });
 
-  it("does not publish truncate, so a reseed cannot wipe tablets", async () => {
-    expect((await publication()).truncate).toBe(false);
+  it("publishes truncate, which PowerSync requires (PSYNC_S1142)", async () => {
+    expect((await publication()).truncate).toBe(true);
+  });
+
+  it("refuses TRUNCATE on every published table, so tablets cannot be wiped", async () => {
+    for (const table of (await publication()).tables) {
+      // Drizzle wraps the Postgres error; the trigger message is in its cause.
+      await expect(db.execute(sql.raw(`truncate table "${table}" cascade`))).rejects.toMatchObject({
+        cause: { message: expect.stringMatching(/TRUNCATE is not allowed/) },
+      });
+    }
   });
 });
