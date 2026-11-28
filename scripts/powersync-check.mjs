@@ -4,11 +4,19 @@
 //   pnpm sync:check -- <user id>         (someone else)
 // Needs: pnpm db:up, db:migrate, db:seed, sync:up, and the API running.
 
+import { readFileSync } from "node:fs";
+
 const api = "http://localhost:3000";
-const userId = process.argv[2] ?? "43c3ee92-33a0-44bc-b239-ddbae0465d90";
+const fixture = JSON.parse(readFileSync(new URL("../test-data/sample-site.json", import.meta.url)));
+const userId = process.argv[2] ?? fixture.users.find((u) => u.role === "technician").id;
 const TIMEOUT_MS = 30_000;
 
-const res = await fetch(`${api}/auth/powersync-token`, { headers: { "x-user-id": userId } });
+const res = await fetch(`${api}/auth/powersync-token`, { headers: { "x-user-id": userId } }).catch(
+  (e) =>
+    fail(
+      `Can't reach the API at ${api} (${e.message}). Start it: pnpm --filter @fireguard/api dev`,
+    ),
+);
 if (res.status === 404) fail("No token route: set PS_DEV_JWT_SECRET in .env and restart the API.");
 if (!res.ok) fail(`Token request failed: ${res.status} ${await res.text()}`);
 const { token, endpoint } = await res.json();
@@ -30,6 +38,7 @@ const stream = await fetch(`${syncUrl}/sync/stream`, {
 if (!stream.ok) fail(`PowerSync refused the request: ${stream.status} ${await stream.text()}`);
 
 // Each change to a row is its own operation, so track rows by id.
+// shortcut: ids are not tracked per bucket; fine while each row is in one bucket.
 const rows = {};
 let buffer = "";
 const decoder = new TextDecoder();

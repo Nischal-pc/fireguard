@@ -55,7 +55,8 @@ services:
       # shortcut: superuser locally; staging (P2.3) uses a read-only powersync_role.
       PS_DATA_SOURCE_URI: postgresql://fireguard:fireguard@postgres:5432/fireguard
       PS_STORAGE_URI: postgresql://powersync:powersync@powersync-storage:5432/powersync_storage
-      # From the root .env (never committed). Empty means PowerSync refuses to start.
+      # From the root .env (never committed). Left empty so pnpm db:up works without
+      # it; PowerSync then exits at startup (tested: "missing k", code 150).
       PS_DEV_JWT_SECRET: ${PS_DEV_JWT_SECRET:-}
     volumes:
       - ./infra/powersync:/config:ro

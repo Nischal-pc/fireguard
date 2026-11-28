@@ -95,3 +95,15 @@ older notes still make sense.
   the row with its status left open. The API must also check that the
   inspection's work order is assigned to the uploading user
   (`work_order_techs`); today it does not.
+- P1.3: sync streams (edition 3, `auto_subscribe`) need a recent PowerSync
+  React Native SDK; pin one that supports them in P1.4. `work_order_techs` is
+  read-only on the tablet (its id is synthetic).
+- P1.3: P1.4 must test that a job completed or unassigned while the tablet
+  still has un-uploaded changes keeps them until they upload.
+- P1.3: `work_order_techs` has no `deleted_at`/`version` (older table), so
+  unassigning is a hard delete and that delete removes the job from the
+  tablet. Add the base columns with the Softrend import (P2.4) and filter
+  `deleted_at IS NULL` in the sync rules then.
+- P1.3: P2.1/P2.3 must REPLACE `client_auth` in PowerSync's config with Entra
+  ID keys, never add them next to the dev HS256 key; the API refuses to start
+  with `PS_DEV_JWT_SECRET` when `NODE_ENV=production`.
