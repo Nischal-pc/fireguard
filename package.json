@@ -19,6 +19,7 @@
     "db:generate": "pnpm --filter @fireguard/db generate",
     "db:migrate": "pnpm --filter @fireguard/db migrate",
     "db:seed": "pnpm --filter @fireguard/db seed",
+    "sync:up": "docker compose up -d --wait powersync",
     "make:big-site": "node scripts/make-big-site.mjs"
   },
   "devDependencies": {

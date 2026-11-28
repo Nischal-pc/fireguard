@@ -1,9 +1,10 @@
 # Local development services.
-# Start:  pnpm db:up      Stop: pnpm db:down
+# Start:  pnpm db:up (Postgres)   pnpm sync:up (PowerSync)   Stop: pnpm db:down
 #
 # Postgres runs with logical replication turned on (wal_level=logical),
-# which PowerSync needs to stream changes to the tablets. The PowerSync
-# service itself is added in the walking skeleton (docs/specs/p1-walking-skeleton.md).
+# which PowerSync needs to stream changes to the tablets (ADR 0002).
+# Run pnpm db:migrate before pnpm sync:up: the migration creates the
+# "powersync" publication that PowerSync reads from.
 
 services:
   postgres:
@@ -24,5 +25,54 @@ services:
       timeout: 5s
       retries: 10
 
+  # PowerSync's own working data, separate from our database.
+  powersync-storage:
+    image: postgres:16
+    container_name: fireguard-powersync-storage
+    environment:
+      POSTGRES_USER: powersync
+      POSTGRES_PASSWORD: powersync
+      POSTGRES_DB: powersync_storage
+    volumes:
+      - pssdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U powersync"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  powersync:
+    image: journeyapps/powersync-service:1.29.1
+    container_name: fireguard-powersync
+    command: ["start", "-r", "unified"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      powersync-storage:
+        condition: service_healthy
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/service.yaml
+      # shortcut: superuser locally; staging (P2.3) uses a read-only powersync_role.
+      PS_DATA_SOURCE_URI: postgresql://fireguard:fireguard@postgres:5432/fireguard
+      PS_STORAGE_URI: postgresql://powersync:powersync@powersync-storage:5432/powersync_storage
+      # From the root .env (never committed). Empty means PowerSync refuses to start.
+      PS_DEV_JWT_SECRET: ${PS_DEV_JWT_SECRET:-}
+    volumes:
+      - ./infra/powersync:/config:ro
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:8080/probes/liveness').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 2s
+      retries: 30
+
 volumes:
   pgdata:
+  pssdata:
