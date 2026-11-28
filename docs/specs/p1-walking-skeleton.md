@@ -77,3 +77,13 @@ older notes still make sense.
 - P1.2: the pack route serves soft-deleted sites and returns 200 with no site
   when the row is missing; the tablet guards it, but the API should filter
   `deleted_at` and answer 404.
+- P1.3: the tablet syncs all of its technician's open work orders (not
+  completed or cancelled), not "the next 3 days": sync streams can't filter
+  by `now()`. Add a flag column kept fresh by a scheduled job in P2.
+- P1.3: P1.4's connector gets credentials from `GET /auth/powersync-token`
+  (`{ token, endpoint, expiresAt }`, 10-minute tokens). The two auto-subscribed
+  streams are `my_jobs` and `my_inspection_data`; `work_order_techs` rows
+  arrive with id `<work_order_id>:<user_id>`.
+- P1.3: templates are not synced; the app bundles `@fireguard/templates`.
+- P1.3: a shared query in `sync-config.yaml` that refers to another one
+  compiles but fails at runtime (json_each ... got undefined); a test forbids it.
