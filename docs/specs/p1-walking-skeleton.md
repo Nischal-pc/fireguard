@@ -77,3 +77,33 @@ older notes still make sense.
 - P1.2: the pack route serves soft-deleted sites and returns 200 with no site
   when the row is missing; the tablet guards it, but the API should filter
   `deleted_at` and answer 404.
+- P1.3: the tablet syncs all of its technician's open work orders (not
+  completed or cancelled), not "the next 3 days": sync streams can't filter
+  by `now()`. Add a flag column kept fresh by a scheduled job in P2.
+- P1.3: P1.4's connector gets credentials from `GET /auth/powersync-token`
+  (`{ token, endpoint, expiresAt }`, 10-minute tokens). The two auto-subscribed
+  streams are `my_jobs` and `my_inspection_data`; `work_order_techs` rows
+  arrive with id `<work_order_id>:<user_id>`.
+- P1.3: templates are not synced; the app bundles `@fireguard/templates`.
+- P1.3: a shared query in `sync-config.yaml` that refers to another one
+  compiles but fails at runtime (json_each ... got undefined); a test forbids it.
+- P1.3 (sync review), must be settled in P1.4: `/sync/upload` rejects an entry
+  without storing it, and PowerSync then deletes the tablet's copy at the next
+  checkpoint. A refused close can take a whole inspection's answers, results
+  and photos with it. The tablet must keep rejected entries in a local,
+  unsynced "needs attention" table and show them; a refused close should keep
+  the row with its status left open. The API must also check that the
+  inspection's work order is assigned to the uploading user
+  (`work_order_techs`); today it does not.
+- P1.3: sync streams (edition 3, `auto_subscribe`) need a recent PowerSync
+  React Native SDK; pin one that supports them in P1.4. `work_order_techs` is
+  read-only on the tablet (its id is synthetic).
+- P1.3: P1.4 must test that a job completed or unassigned while the tablet
+  still has un-uploaded changes keeps them until they upload.
+- P1.3: `work_order_techs` has no `deleted_at`/`version` (older table), so
+  unassigning is a hard delete and that delete removes the job from the
+  tablet. Add the base columns with the Softrend import (P2.4) and filter
+  `deleted_at IS NULL` in the sync rules then.
+- P1.3: P2.1/P2.3 must REPLACE `client_auth` in PowerSync's config with Entra
+  ID keys, never add them next to the dev HS256 key; the API refuses to start
+  with `PS_DEV_JWT_SECRET` when `NODE_ENV=production`.

@@ -15,7 +15,7 @@ Statuses: `todo` · `in progress` · `done` · `blocked (reason)` · `skipped (r
 
 | ID | Task | Status | Notes |
 | --- | --- | --- | --- |
-| P0.1 | Tools installed (Node 22, pnpm 10, Git, Docker, VS Code, Claude Code) | done | |
+| P0.1 | Tools installed (Node 24, pnpm 10, Git, Docker, VS Code, Claude Code) | done | Node 22 → 24 in P1.3: PowerSync's sync-rules parser needs it |
 | P0.2 | Starter repo on GitHub, CI green, branch protection on `main` | done | Nischal-pc/fireguard; first CI run green; `main` needs PR + `check` |
 | P0.3 | Claude Code setup (.claude folder, plugins, Context7) | in progress | .claude + fg- skills in place; Context7 added to .mcp.json, approve it on next `claude` start |
 | P0.4 | Management: protected build hours, champion technician and coordinator | todo | |
@@ -34,7 +34,7 @@ P1 may run in parallel with the open P0 items. The P0 gate must pass before P2 s
 | --- | --- | --- | --- | --- |
 | P1.1 | Run the starter locally | done | p1/task-2-job-screen | shipped in the P1.2 pull request |
 | P1.2 | Mobile app shows the job pack (online) | done | p1/task-2-job-screen | pack validated with jobPackSchema (shared); white text now on fireSolid (6.7:1) |
-| P1.3 | PowerSync running locally | todo | | |
+| P1.3 | PowerSync running locally | done | p1/p1.3-powersync-local | streams = all open jobs (no 3-day window yet); upload-rejection fix due in P1.4 |
 | P1.4 | Tablet local database + upload connector | todo | | needs Expo development build |
 | P1.5a | Inspection: building questions | todo | | |
 | P1.5b | Inspection: device list and pass/fail | todo | | |

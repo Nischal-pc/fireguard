@@ -1,0 +1,42 @@
+# PowerSync service settings (ADR 0002) for local development only.
+# Staging (P2.3) gets its own file: sslmode verify-full, a read-only
+# powersync_role, and client_auth REPLACED by Entra ID keys (P2.1). Never
+# copy the dev HS256 key below there.
+# Only PS_* environment variables can be substituted with !env.
+
+replication:
+  connections:
+    - type: postgresql
+      uri: !env PS_DATA_SOURCE_URI
+      # Local Docker network only; staging and production use verify-full.
+      sslmode: disable
+
+# PowerSync's own working data, kept out of our database.
+storage:
+  type: postgresql
+  uri: !env PS_STORAGE_URI
+  sslmode: disable
+
+port: 8080
+
+sync_config:
+  path: sync-config.yaml
+
+client_auth:
+  # Development tokens from GET /auth/powersync-token on our API, signed with
+  # PS_DEV_JWT_SECRET (base64url). P2.1 replaces this with Entra ID keys.
+  audience: ["fireguard-powersync"]
+  jwks:
+    keys:
+      - kty: oct
+        alg: HS256
+        kid: fireguard-dev
+        k: !env PS_DEV_JWT_SECRET
+
+telemetry:
+  disable_telemetry_sharing: true
+
+system:
+  logging:
+    level: info
+    format: text

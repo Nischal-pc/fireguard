@@ -12,6 +12,28 @@ Postgres (for example a Windows `postgresql-x64-*` service) is using port 5432.
 Stop it in an administrator PowerShell:
 `Stop-Service postgresql-x64-17; Set-Service postgresql-x64-17 -StartupType Manual`.
 
+## Start PowerSync (sync to tablets)
+
+1. Once: make a dev secret and add it to the root `.env` as
+   `PS_DEV_JWT_SECRET=<value>`:
+   `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
+   Also set `POWERSYNC_URL=http://<PC Wi-Fi IPv4>:8080` so tablets get an
+   address they can reach.
+2. `pnpm db:up && pnpm db:migrate && pnpm db:seed` (the migration creates the
+   `powersync` publication; PowerSync will not start replicating without it).
+3. `pnpm sync:up` starts PowerSync and its storage database (port 8080).
+4. Start the API (`pnpm --filter @fireguard/api dev`); it only offers
+   `/auth/powersync-token` when `PS_DEV_JWT_SECRET` is set.
+5. `pnpm sync:check` should list 1 work order, 1 site, 1 wo_discipline,
+   40 devices and 1 work_order_techs row for the sample technician.
+   Inspections, answers and results appear too once a tablet has uploaded some.
+
+Logs: `docker logs fireguard-powersync`. After changing
+`infra/powersync/*.yaml`, run `docker restart fireguard-powersync`.
+`TRUNCATE` on a synced table is refused by a trigger (migration 0002): it
+would empty every connected tablet's copy. Soft-delete instead.
+Open port 8080 for Node/Docker on private networks, as for 3000 and 8081.
+
 ## Run the tablet app (Expo Go, same Wi-Fi as the PC)
 
 Until P1 task 4 the app runs in Expo Go and loads the job pack from the API.
@@ -41,7 +63,7 @@ install it on the tablet instead. See `docs/decisions/0007-mobile-tooling.md`.
 ## Reset the local database (wipes local data)
 
 ```bash
-docker compose down -v   # -v deletes the data volume
+docker compose down -v   # -v deletes the data volumes, PowerSync's included
 pnpm db:up && pnpm db:migrate && pnpm db:seed
 ```
 

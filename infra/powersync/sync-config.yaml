@@ -1,0 +1,88 @@
+# What each tablet downloads (docs/architecture.md, "Sync rules").
+# Every stream is limited to the signed-in technician's open work orders:
+# assigned in work_order_techs and not completed or cancelled. When a job
+# closes or is unassigned, its rows leave the tablet at the next sync.
+# Soft-deleted rows are never sent, so the tablet drops them too.
+#
+# shortcut: all open jobs, not "the next 3 days". Sync streams cannot filter
+# by now(); add a flag column kept fresh by a scheduled job in P2.
+#
+# Every table here must be in the "powersync" publication
+# (packages/db/drizzle/0001 and 0002), and every table a
+# tablet uploads must be synced back, or PowerSync deletes the tablet's copy
+# after upload. packages/db/src/sync-config.test.ts checks both.
+#
+# Templates are not here: they ship inside the app (ADR 0006).
+
+config:
+  edition: 3
+
+with:
+  my_work_orders: >-
+    SELECT id FROM work_orders
+    WHERE id IN (SELECT work_order_id FROM work_order_techs WHERE user_id = auth.user_id())
+    AND status != 'completed' AND status != 'cancelled' AND deleted_at IS NULL
+  # Written out in full: a shared query that refers to another shared query
+  # compiles, but fails at runtime (json_each ... got undefined).
+  # A soft-deleted inspection or discipline takes its answers, results,
+  # deficiencies and photos off the tablet; the server keeps them all.
+  my_inspections: >-
+    SELECT id FROM inspections
+    WHERE deleted_at IS NULL
+    AND wo_discipline_id IN (SELECT id FROM wo_disciplines WHERE deleted_at IS NULL
+      AND work_order_id IN (SELECT id FROM work_orders
+       WHERE id IN (SELECT work_order_id FROM work_order_techs WHERE user_id = auth.user_id())
+       AND status != 'completed' AND status != 'cancelled' AND deleted_at IS NULL))
+
+streams:
+  my_jobs:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM work_orders WHERE id IN my_work_orders
+      - >-
+        SELECT *, work_order_id || ':' || user_id AS id FROM work_order_techs
+        WHERE work_order_id IN my_work_orders
+      - >-
+        SELECT * FROM sites
+        WHERE id IN (SELECT site_id FROM work_orders WHERE id IN my_work_orders)
+        AND deleted_at IS NULL
+      - >-
+        SELECT * FROM wo_disciplines
+        WHERE work_order_id IN my_work_orders AND deleted_at IS NULL
+      - >-
+        SELECT * FROM devices
+        WHERE site_id IN (SELECT site_id FROM work_orders WHERE id IN my_work_orders)
+        AND deleted_at IS NULL
+
+  my_inspection_data:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM inspections WHERE id IN my_inspections
+      - >-
+        SELECT * FROM answers
+        WHERE inspection_id IN my_inspections
+        AND deleted_at IS NULL
+      - >-
+        SELECT * FROM device_results
+        WHERE inspection_id IN my_inspections
+        AND deleted_at IS NULL
+      - >-
+        SELECT * FROM deficiencies
+        WHERE inspection_id IN my_inspections
+        AND deleted_at IS NULL
+      # Photos belong to one of four record types (photoRow in packages/shared).
+      - >-
+        SELECT * FROM photos WHERE owner_table = 'work_orders'
+        AND owner_id IN my_work_orders AND deleted_at IS NULL
+      - >-
+        SELECT * FROM photos WHERE owner_table = 'answers'
+        AND owner_id IN (SELECT id FROM answers WHERE inspection_id IN my_inspections AND deleted_at IS NULL)
+        AND deleted_at IS NULL
+      - >-
+        SELECT * FROM photos WHERE owner_table = 'device_results'
+        AND owner_id IN (SELECT id FROM device_results WHERE inspection_id IN my_inspections AND deleted_at IS NULL)
+        AND deleted_at IS NULL
+      - >-
+        SELECT * FROM photos WHERE owner_table = 'deficiencies'
+        AND owner_id IN (SELECT id FROM deficiencies WHERE inspection_id IN my_inspections AND deleted_at IS NULL)
+        AND deleted_at IS NULL

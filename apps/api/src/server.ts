@@ -4,18 +4,25 @@ import { isId, syncUploadBatch } from "@fireguard/shared";
 import { getTemplate } from "@fireguard/templates";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import { type PowerSyncDevAuth, signPowerSyncToken } from "./powersync-token";
 import { applyUpload } from "./sync-upload";
 
 export interface ServerOptions {
   db: Db;
   logger?: boolean;
+  /** Set only on a developer's machine; the token route exists only then. */
+  powersyncDevAuth?: PowerSyncDevAuth;
 }
 
 /**
  * Builds the API. Kept separate from main.ts so tests can create a server
  * against an in-memory database and call it without opening a port.
  */
-export function buildServer({ db, logger = false }: ServerOptions): FastifyInstance {
+export function buildServer({
+  db,
+  logger = false,
+  powersyncDevAuth,
+}: ServerOptions): FastifyInstance {
   const app = Fastify({ logger, bodyLimit: 5 * 1024 * 1024 });
 
   app.get("/health", async () => ({ ok: true, time: new Date().toISOString() }));
@@ -86,6 +93,19 @@ export function buildServer({ db, logger = false }: ServerOptions): FastifyInsta
     }
     return result;
   });
+
+  if (powersyncDevAuth) {
+    /** Token for the PowerSync SDK on the tablet (fetchCredentials). */
+    app.get("/auth/powersync-token", async (req, reply) => {
+      const userId = requireUser(req);
+      const [user] = await db
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(and(eq(schema.users.id, userId), isNull(schema.users.deletedAt)));
+      if (!user) return reply.code(403).send({ error: "Unknown user" });
+      return signPowerSyncToken(user.id, powersyncDevAuth);
+    });
+  }
 
   return app;
 }
