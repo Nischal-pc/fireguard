@@ -2,10 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { UPLOADABLE_TABLES, WORK_ORDER_STATUSES } from "@fireguard/shared";
 import { parseSyncConfig } from "@powersync/service-sync-rules";
-import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Db } from "./index";
-import { createTestDb } from "./testing";
+import { describe, expect, it } from "vitest";
 
 // Compiled with PowerSync's own parser. Keep @powersync/service-sync-rules in
 // step with the journeyapps/powersync-service image in docker-compose.yml.
@@ -33,24 +30,20 @@ const sharedQueryNames = [...withBlock.matchAll(/^ {2}(\w+): >-/gm)].map((m) => 
 const sharedQuery = (name: string) =>
   (withBlock.split(new RegExp(`^ {2}${name}: >-`, "m"))[1] ?? "").split(/^ {2}\S/m)[0] ?? "";
 
-let db: Db;
-let close: () => Promise<void>;
-beforeAll(async () => {
-  ({ db, close } = await createTestDb());
-});
-afterAll(async () => close());
-
 describe("sync config", () => {
   it("compiles with no errors", () => {
     expect(parsed.errors).toEqual([]);
   });
 
-  it("reads only tables in the powersync publication", async () => {
-    // Db is typed for node-postgres; PGlite returns the same { rows } shape.
-    const result = (await db.execute(
-      sql`select tablename from pg_publication_tables where pubname = 'powersync'`,
-    )) as unknown as { rows: { tablename: string }[] };
-    const published = result.rows.map((r) => r.tablename);
+  it("reads only tables in the powersync publication", () => {
+    // schema.test.ts checks this list against the migrated database.
+    const migration = readFileSync(
+      fileURLToPath(new URL("../drizzle/0001_powersync_publication.sql", import.meta.url)),
+      "utf8",
+    );
+    const list = migration.match(/FOR TABLE([\s\S]*?)WITH/)?.[1] ?? "";
+    const published = list.split(",").map((t) => t.trim());
+    expect(published).toHaveLength(10);
     for (const table of sourceTables) expect(published).toContain(table);
   });
 
