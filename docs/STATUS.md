@@ -15,7 +15,7 @@ Statuses: `todo` · `in progress` · `done` · `blocked (reason)` · `skipped (r
 
 | ID | Task | Status | Notes |
 | --- | --- | --- | --- |
-| P0.1 | Tools installed (Node 22, pnpm 10, Git, Docker, VS Code, Claude Code) | done | |
+| P0.1 | Tools installed (Node 24, pnpm 10, Git, Docker, VS Code, Claude Code) | done | Node 22 → 24 in P1.3: PowerSync's sync-rules parser needs it |
 | P0.2 | Starter repo on GitHub, CI green, branch protection on `main` | done | Nischal-pc/fireguard; first CI run green; `main` needs PR + `check` |
 | P0.3 | Claude Code setup (.claude folder, plugins, Context7) | in progress | .claude + fg- skills in place; Context7 added to .mcp.json, approve it on next `claude` start |
 | P0.4 | Management: protected build hours, champion technician and coordinator | todo | |
